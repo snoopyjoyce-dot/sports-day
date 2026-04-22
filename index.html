@@ -1,0 +1,665 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>校慶運動會 - 一至六年級 全校大會師動線示意圖</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <style>
+        body { font-family: 'PingFang TC', 'Microsoft JhengHei', sans-serif; background-color: #f0f4f8; }
+        #canvas-container {
+            position: relative;
+            width: 100%;
+            padding-bottom: 50%; 
+            background-color: #e5e7eb;
+            border-radius: 0.75rem;
+            overflow: hidden;
+            box-shadow: 0 10px 15px -3px rgba(0, 0, 0, 0.1);
+            min-height: 350px;
+        }
+        canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: linear-gradient(to bottom, #d1fae5, #a7f3d0);
+        }
+        .step-active { background-color: #fff1f2; border-left: 4px solid #e11d48; font-weight: bold; }
+        .step-inactive { background-color: #ffffff; border-left: 4px solid transparent; color: #718096; }
+        
+        .scrollbar-hide::-webkit-scrollbar { display: none; }
+        .scrollbar-hide { -ms-overflow-style: none; scrollbar-width: none; }
+    </style>
+</head>
+<body class="flex flex-col min-h-screen text-gray-800">
+
+    <header class="bg-rose-900 text-white p-4 shadow-md flex justify-between items-center z-10 shrink-0">
+        <h1 class="text-xl md:text-2xl font-bold flex items-center">
+            <svg class="w-6 h-6 mr-2 text-rose-400" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+            全校一至六年級 聯合進場動線示意圖 (46班旗艦大會師)
+        </h1>
+        <div class="text-xs md:text-sm font-medium bg-rose-800 px-3 py-1 rounded-full hidden sm:block">賽會規劃 - 全校總演練系統</div>
+    </header>
+
+    <main class="flex-grow flex flex-col xl:flex-row">
+        
+        <div class="w-full xl:w-3/4 p-4 flex flex-col">
+            <div id="canvas-container" class="flex-grow border-4 border-white shadow-inner">
+                <canvas id="simulationCanvas"></canvas>
+            </div>
+            <div class="mt-4 bg-white p-4 rounded-xl shadow border border-gray-200 flex flex-wrap sm:flex-nowrap items-center gap-4">
+                <button id="btnPlayPause" class="bg-rose-600 hover:bg-rose-700 text-white px-6 py-3 rounded-lg font-bold transition flex items-center shadow-sm w-full sm:w-auto justify-center">
+                    <svg id="iconPlay" class="w-5 h-5 mr-1" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM9.555 7.168A1 1 0 008 8v4a1 1 0 001.555.832l3-2a1 1 0 000-1.664l-3-2z" clip-rule="evenodd"></path></svg>
+                    <svg id="iconPause" class="w-5 h-5 mr-1 hidden" fill="currentColor" viewBox="0 0 20 20"><path fill-rule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zM7 8a1 1 0 012 0v4a1 1 0 11-2 0V8zm5-1a1 1 0 00-1 1v4a1 1 0 102 0V8a1 1 0 00-1-1z" clip-rule="evenodd"></path></svg>
+                    <span id="textPlayPause">開始總演練</span>
+                </button>
+                <button id="btnReset" class="bg-gray-200 hover:bg-gray-300 text-gray-700 px-4 py-3 rounded-lg font-bold transition w-full sm:w-auto">
+                    重置
+                </button>
+                <div class="w-full flex items-center gap-3 mt-2 sm:mt-0">
+                    <span class="text-sm font-bold text-gray-500 whitespace-nowrap">總進度</span>
+                    <input type="range" id="progressSlider" min="0" max="100" value="0" step="0.1" class="w-full h-2 bg-gray-200 rounded-lg appearance-none cursor-pointer accent-rose-600">
+                    <span id="progressText" class="text-sm font-bold text-rose-600 w-16 text-right">0%</span>
+                </div>
+            </div>
+        </div>
+
+        <div class="w-full xl:w-1/4 bg-white border-t xl:border-t-0 xl:border-l border-gray-200 flex flex-col shadow-lg z-0 relative overflow-y-auto scrollbar-hide">
+            <div class="p-5 border-b border-gray-200 bg-rose-50">
+                <h2 class="text-lg font-bold text-rose-900 mb-2">全校大會師 進場準則</h2>
+                <p class="text-sm text-gray-700 leading-relaxed font-medium">
+                    <strong class="text-indigo-600">6年級</strong>、<strong class="text-sky-600">2年級</strong>：沿跑道白線行進。<br>
+                    <strong class="text-emerald-600">5年級</strong>、<strong class="text-rose-600">1年級</strong>：等距跟隨，沿跑道中央行進。<br>
+                    <strong class="text-amber-600">3年級</strong>、<strong class="text-fuchsia-600">4年級</strong>：雙排併行，轉彎拉鍊式併為單排。<br>
+                    核心對齊：以603班(司令台中軸)為基準，409班至101班填滿全場 46 個預定格線！
+                </p>
+            </div>
+
+            <div class="flex-grow p-4 space-y-3" id="stepsContainer">
+                <div id="step1" class="step-active p-3 rounded-r-lg transition-all duration-300 shadow-sm border border-gray-100">
+                    <div class="text-xs font-bold text-rose-600 mb-1">第一階段 (0% - 25%)</div>
+                    <div class="font-bold text-gray-800">五、六年級 前導出發</div>
+                    <p class="text-sm mt-1 text-gray-600">高年級率先進場，為後續龐大的隊伍定下行進節奏與基礎排面。</p>
+                </div>
+
+                <div id="step2" class="step-inactive p-3 rounded-r-lg transition-all duration-300">
+                    <div class="text-xs font-bold text-rose-600 mb-1">第二階段 (25% - 50%)</div>
+                    <div class="font-bold text-gray-800">三、四年級 雙排交織</div>
+                    <p class="text-sm mt-1 text-gray-600">中年級以「班為單位雙排併肩」走在跑道上，大幅壓縮行進距離。</p>
+                </div>
+
+                <div id="step3" class="step-inactive p-3 rounded-r-lg transition-all duration-300">
+                    <div class="text-xs font-bold text-rose-600 mb-1">第三階段 (50% - 75%)</div>
+                    <div class="font-bold text-gray-800">一、二年級 壓軸進場</div>
+                    <p class="text-sm mt-1 text-gray-600">低年級壓軸出發。一年級使用與五年級相同的「同道跟隨」策略，完美填補操場右側排面。</p>
+                </div>
+
+                <div id="step4" class="step-inactive p-3 rounded-r-lg transition-all duration-300">
+                    <div class="text-xs font-bold text-rose-600 mb-1">第四階段 (75% - 100%)</div>
+                    <div class="font-bold text-gray-800">46班全校超級大連線</div>
+                    <p class="text-sm mt-1 text-gray-600"><strong class="text-rose-600">107班</strong> 精準銜接在 201班 右側，並向右延伸至 101 班。46 個班級全數定位，完成史詩級大會師！</p>
+                </div>
+            </div>
+
+            <div class="p-4 border-t border-gray-200 bg-gray-50 shrink-0">
+                <div class="text-xs font-bold text-gray-500 mb-2">圖例說明</div>
+                <div class="flex flex-wrap gap-x-3 gap-y-2 text-xs">
+                    <div class="flex items-center w-full"><div class="w-3 h-3 bg-red-700 mr-2 rounded-sm"></div>跑道 (加寬六線道)</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-indigo-600 mr-1 rounded-full"></div>六年級</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-emerald-600 mr-1 rounded-full"></div>五年級</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-fuchsia-600 mr-1 rounded-full"></div>四年級</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-amber-500 mr-1 rounded-full"></div>三年級</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-sky-500 mr-1 rounded-full"></div>二年級</div>
+                    <div class="flex items-center"><div class="w-3 h-3 bg-rose-500 mr-1 rounded-full"></div>一年級</div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <script>
+        const canvas = document.getElementById('simulationCanvas');
+        const ctx = canvas.getContext('2d');
+        const btnPlayPause = document.getElementById('btnPlayPause');
+        const btnReset = document.getElementById('btnReset');
+        const progressSlider = document.getElementById('progressSlider');
+        const progressText = document.getElementById('progressText');
+        const iconPlay = document.getElementById('iconPlay');
+        const iconPause = document.getElementById('iconPause');
+        const textPlayPause = document.getElementById('textPlayPause');
+
+        // Internal rendering resolution
+        const INTERNAL_W = 2200;
+        const INTERNAL_H = 1100;
+        
+        let isPlaying = false;
+        let progress = 0; 
+        let animationFrameId;
+        
+        // 速度微調，容納全校 6 個年級的行進距離
+        const SPEED = 5.0; 
+
+        // Parametric Layout
+        const cx = INTERNAL_W / 2; 
+        const cy = 550;
+        const L = 1200;
+        const Rc_base = 300;
+        const laneW = 30;          
+
+        const stageW = 200;
+        const stageH = 70;
+        const stageY = cy - Rc_base - 200;
+
+        const classSpacing = 20; 
+        
+        // 出發時間差設定 (等距接續)
+        const delayGap = 1100;
+        const grade5StartDelay = delayGap * 1; 
+        const grade3StartDelay = delayGap * 2; 
+        const grade4StartDelay = delayGap * 3; 
+        const grade2StartDelay = delayGap * 4; 
+        const grade1StartDelay = delayGap * 5; // 一年級等二年級
+
+        // 六年級配置 (純動態計算, i=1~7, gridOffset=i-3)
+
+        // 五年級配置
+        const grade5Config = [
+            { id: 508, lane: 2, gridOffset: 5, delay: 0 },
+            { id: 504, lane: 2, gridOffset: 9, delay: 240 },
+            { id: 507, lane: 3, gridOffset: 6, delay: 0 },
+            { id: 503, lane: 3, gridOffset: 10, delay: 240 },
+            { id: 506, lane: 4, gridOffset: 7, delay: 0 },
+            { id: 502, lane: 4, gridOffset: 11, delay: 240 },
+            { id: 505, lane: 5, gridOffset: 8, delay: 0 },
+            { id: 501, lane: 5, gridOffset: 12, delay: 240 }
+        ];
+
+        // 三年級配置
+        const grade3Config = [
+            { id: 301, laneInner: 5, laneOuter: 6, gridOffset: -3, delay: 0 },
+            { id: 302, laneInner: 3, laneOuter: 4, gridOffset: -4, delay: 0 },
+            { id: 303, laneInner: 1, laneOuter: 2, gridOffset: -5, delay: 0 },
+            { id: 304, laneInner: 5, laneOuter: 6, gridOffset: -6, delay: 240 },
+            { id: 305, laneInner: 3, laneOuter: 4, gridOffset: -7, delay: 240 },
+            { id: 306, laneInner: 1, laneOuter: 2, gridOffset: -8, delay: 240 },
+            { id: 307, laneInner: 5, laneOuter: 6, gridOffset: -9, delay: 480 },
+            { id: 308, laneInner: 3, laneOuter: 4, gridOffset: -10, delay: 480 }
+        ];
+
+        // 四年級配置 
+        const grade4Config = [
+            { id: 401, laneInner: 5, laneOuter: 6, gridOffset: -11, delay: 0 },
+            { id: 402, laneInner: 3, laneOuter: 4, gridOffset: -12, delay: 0 },
+            { id: 403, laneInner: 1, laneOuter: 2, gridOffset: -13, delay: 0 },
+            { id: 404, laneInner: 5, laneOuter: 6, gridOffset: -14, delay: 240 },
+            { id: 405, laneInner: 3, laneOuter: 4, gridOffset: -15, delay: 240 },
+            { id: 406, laneInner: 1, laneOuter: 2, gridOffset: -16, delay: 240 },
+            { id: 407, laneInner: 5, laneOuter: 6, gridOffset: -17, delay: 480 },
+            { id: 408, laneInner: 3, laneOuter: 4, gridOffset: -18, delay: 480 },
+            { id: 409, laneInner: 1, laneOuter: 2, gridOffset: -19, delay: 480 }
+        ];
+
+        // 二年級配置 
+        const grade2Config = [
+            { id: 201, lane: 7, gridOffset: 19 },
+            { id: 202, lane: 6, gridOffset: 18 },
+            { id: 203, lane: 5, gridOffset: 17 },
+            { id: 204, lane: 4, gridOffset: 16 },
+            { id: 205, lane: 3, gridOffset: 15 },
+            { id: 206, lane: 2, gridOffset: 14 },
+            { id: 207, lane: 1, gridOffset: 13 }
+        ];
+
+        // 一年級配置 (107在201右側，依序為 107~101)
+        // 201的 gridOffset = 19, 所以 107 = 20, 向右依序到 101 = 26
+        const grade1Config = [
+            { id: 101, lane: 5, gridOffset: 26, delay: 0 },
+            { id: 102, lane: 4, gridOffset: 25, delay: 0 },
+            { id: 103, lane: 3, gridOffset: 24, delay: 0 },
+            { id: 104, lane: 2, gridOffset: 23, delay: 0 },
+            { id: 105, lane: 4, gridOffset: 22, delay: 240 },
+            { id: 106, lane: 3, gridOffset: 21, delay: 240 },
+            { id: 107, lane: 2, gridOffset: 20, delay: 240 }
+        ];
+
+        function resizeCanvas() {
+            const container = canvas.parentElement;
+            canvas.width = INTERNAL_W;
+            canvas.height = INTERNAL_H;
+            drawFrame();
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        // 共用軌跡運算引擎
+        function getPathPosRaw(targetX, R_i, d) {
+            if (d < 0) return null;
+            
+            const P1 = L + 400; 
+            const P2 = P1 + Math.PI * Rc_base; 
+            const d_turn = P2 + (targetX - (cx - L/2));
+            const Y_turn = cy + R_i;
+
+            let x, y, angle;
+            
+            if (d <= P1) {
+                x = (cx + L/2 + 400) - d;
+                y = cy - R_i;
+                angle = Math.PI; 
+            } else if (d <= P2) {
+                const theta = -Math.PI/2 - ((d - P1) / Rc_base);
+                x = cx - L/2 + R_i * Math.cos(theta);
+                y = cy + R_i * Math.sin(theta);
+                angle = theta - Math.PI/2; 
+            } else if (d <= d_turn) {
+                x = (cx - L/2) + (d - P2);
+                y = cy + R_i;
+                angle = 0; 
+            } else {
+                x = targetX;
+                y = Y_turn - (d - d_turn);
+                angle = -Math.PI/2; 
+            }
+            
+            return { x, y, angle };
+        }
+
+        // 共用標籤繪製
+        function drawLabel(text, pos, gridOffset) {
+            // 防呆處理，避免負數取餘數出錯
+            const safeGridOffset = gridOffset + 100;
+            const staggerLevels = [0, 20, 40];
+            const stagger = staggerLevels[safeGridOffset % 3]; 
+            const labelDist = 22 + stagger; 
+            const labelX = pos.x + labelDist * Math.cos(pos.angle);
+            const labelY = pos.y + labelDist * Math.sin(pos.angle);
+
+            let textColor = '#1E3A8A'; // 6th (Indigo)
+            if (text.startsWith('5')) textColor = '#064E3B'; // 5th (Emerald)
+            if (text.startsWith('4')) textColor = '#831843'; // 4th (Fuchsia)
+            if (text.startsWith('3')) textColor = '#92400E'; // 3rd (Amber)
+            if (text.startsWith('2')) textColor = '#0C4A6E'; // 2nd (Sky)
+            if (text.startsWith('1')) textColor = '#9F1239'; // 1st (Rose)
+
+            ctx.fillStyle = textColor;
+            ctx.font = 'bold 16px Arial'; 
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle'; 
+            
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.95)';
+            ctx.lineWidth = 4;
+            ctx.lineJoin = 'round';
+            ctx.strokeText(text, labelX, labelY);
+            ctx.fillText(text, labelX, labelY);
+        }
+
+        // 繪製背景設施
+        function drawFacilities() {
+            ctx.fillStyle = '#C6F6D5';
+            ctx.fillRect(0, 0, INTERNAL_W, INTERNAL_H);
+            
+            // 完美對齊全校 46 班的格線
+            // 最左邊班級(409) gridOffset = -19, 最右邊班級(101) gridOffset = 26
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.4)';
+            // 起點為 -19 往前推半個間距 (-19 * 20 - 10) = -390
+            ctx.fillRect(cx - 390, cy - 160, 46 * classSpacing, 180); 
+            
+            ctx.strokeStyle = 'rgba(74, 85, 104, 0.2)';
+            ctx.lineWidth = 1;
+            for(let i = -19; i <= 26; i++) {
+                let gx = cx + i * classSpacing;
+                ctx.beginPath();
+                ctx.moveTo(gx, cy - 160);
+                ctx.lineTo(gx, cy + 20);
+                ctx.stroke();
+            }
+            
+            ctx.fillStyle = 'rgba(74, 85, 104, 0.6)';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            // 中心點約在 (26 + -19)/2 = 3.5 格 = cx + 70
+            ctx.fillText('全校 1~6 年級 (共 46 班) 定位大陣型', cx + 70, cy - 70);
+
+            const torchY = cy + Rc_base + 150;
+
+            // 司令台中軸對齊線
+            ctx.strokeStyle = 'rgba(229, 62, 62, 0.4)'; 
+            ctx.setLineDash([10, 10]);
+            ctx.lineWidth = 2;
+            ctx.beginPath(); ctx.moveTo(cx, stageY); ctx.lineTo(cx, torchY - 40); ctx.stroke();
+            ctx.setLineDash([]);
+            
+            ctx.fillStyle = '#E2E8F0';
+            ctx.beginPath();
+            ctx.moveTo(cx - 50, torchY);
+            ctx.lineTo(cx + 50, torchY);
+            ctx.lineTo(cx + 30, torchY - 40);
+            ctx.lineTo(cx - 30, torchY - 40);
+            ctx.fill();
+            
+            ctx.fillStyle = '#CBD5E0';
+            ctx.beginPath();
+            ctx.ellipse(cx, torchY - 40, 40, 12, 0, 0, Math.PI*2);
+            ctx.fill();
+            
+            const time = Date.now() / 150;
+            ctx.save();
+            ctx.translate(cx, torchY - 55);
+            ctx.scale(1.8, 1.8);
+            
+            ctx.fillStyle = 'rgba(239, 68, 68, 0.8)';
+            ctx.beginPath();
+            ctx.arc(0, 0, 8, 0, Math.PI*2);
+            ctx.arc(Math.sin(time)*2, -12, 6, 0, Math.PI*2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(245, 158, 11, 0.9)';
+            ctx.beginPath();
+            ctx.arc(0, 3, 5, 0, Math.PI*2);
+            ctx.arc(Math.sin(time+1)*1.5, -6, 4, 0, Math.PI*2);
+            ctx.fill();
+            
+            ctx.fillStyle = 'rgba(252, 211, 77, 1)';
+            ctx.beginPath();
+            ctx.arc(0, 5, 3, 0, Math.PI*2);
+            ctx.fill();
+            ctx.restore();
+
+            ctx.fillStyle = '#4A5568';
+            ctx.font = 'bold 24px Arial';
+            ctx.textAlign = 'center';
+            ctx.fillText('聖火台', cx, torchY + 30);
+
+            ctx.fillStyle = '#2D3748';
+            ctx.fillRect(cx - stageW/2, stageY, stageW, stageH);
+            ctx.fillStyle = '#4A5568';
+            ctx.fillRect(cx - stageW/2 + 10, stageY - 20, stageW - 20, 20); 
+            
+            ctx.fillStyle = '#E2E8F0';
+            ctx.fillRect(cx - stageW/2 + 20, stageY - 20, 10, stageH + 20);
+            ctx.fillRect(cx + stageW/2 - 30, stageY - 20, 10, stageH + 20);
+
+            ctx.fillStyle = 'white';
+            ctx.font = 'bold 24px Arial';
+            ctx.fillText('司令台', cx, stageY + 45);
+        }
+
+        function drawTrack() {
+            ctx.strokeStyle = '#9B2C2C'; 
+            ctx.lineWidth = 3; 
+            for(let i=0; i<=6; i++) {
+                let r = Rc_base - (3 * laneW) + i * laneW;
+                ctx.beginPath();
+                ctx.arc(cx - L/2, cy, r, Math.PI/2, -Math.PI/2);
+                ctx.lineTo(cx + L/2, cy - r);
+                ctx.arc(cx + L/2, cy, r, -Math.PI/2, Math.PI/2);
+                ctx.lineTo(cx - L/2, cy + r);
+                ctx.stroke();
+            }
+        }
+
+        // 繪製單一排縱列 (1、2、5、6年級共用)
+        function drawFormationLine(className, targetX, R_i, classProgressD, leadColor, trailColor, gridOffset) {
+            const numDots = 8;
+            const dotSpacing = 20; 
+            
+            const P1 = L + 400; 
+            const P2 = P1 + Math.PI * Rc_base; 
+            const d_turn = P2 + (targetX - (cx - L/2));
+            const Y_turn = cy + R_i;
+            const Y_final = cy - 140; 
+            
+            const d_stop_leader = d_turn + (Y_turn - Y_final);
+
+            for (let j = numDots - 1; j >= 1; j--) {
+                let myTrueD = classProgressD - j * dotSpacing; 
+                if (myTrueD < 0) continue;
+                let myStopD = d_stop_leader - j * dotSpacing;
+                let myActiveD = Math.min(myTrueD, myStopD);
+                
+                let tPos = getPathPosRaw(targetX, R_i, myActiveD);
+                if (tPos) {
+                    ctx.fillStyle = trailColor;
+                    ctx.beginPath(); ctx.arc(tPos.x, tPos.y, 6, 0, Math.PI*2); ctx.fill(); 
+                }
+            }
+
+            let leaderActiveD = Math.min(classProgressD, d_stop_leader);
+            let posData = getPathPosRaw(targetX, R_i, leaderActiveD);
+            if (!posData) return;
+            
+            ctx.fillStyle = leadColor;
+            ctx.beginPath(); ctx.arc(posData.x, posData.y, 9, 0, Math.PI*2); ctx.fill(); 
+            ctx.strokeStyle = 'white';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+            
+            drawLabel(className, posData, gridOffset);
+        }
+
+        // 拉鍊式雙排併單排轉向引擎 (3、4年級共用)
+        function drawZipperClass(c, globalD, startDelay, hueBase) {
+            const targetX = cx + c.gridOffset * classSpacing;
+            const R_inner = Rc_base - (3 * laneW) + (c.laneInner - 0.5) * laneW;
+            const R_outer = Rc_base - (3 * laneW) + (c.laneOuter - 0.5) * laneW;
+
+            const P1 = L + 400;
+            const P2 = P1 + Math.PI * Rc_base;
+            const d_turn = P2 + (targetX - (cx - L/2));
+            const Y_final = cy - 140;
+
+            const d_stop_inner = d_turn + (cy + R_inner - Y_final);
+            const d_stop_outer = d_turn + (cy + R_outer - Y_final);
+
+            let myD = globalD - startDelay - c.delay;
+            if (myD <= 0) return;
+
+            const hue = hueBase + (c.id % 10) * 15; 
+            const leadColor = `hsl(${hue}, 90%, 45%)`;
+            const trailColor = `hsla(${hue}, 80%, 40%, 0.7)`;
+
+            for (let j = 3; j >= 0; j--) {
+                let dotTrueD = myD - j * 20;
+                if (dotTrueD < 0) continue;
+                
+                let stopD = d_stop_inner - j * 20;
+                let activeD = Math.min(dotTrueD, stopD);
+                let pos = getPathPosRaw(targetX, R_inner, activeD);
+
+                if (pos) {
+                    if (j === 0) {
+                        ctx.fillStyle = leadColor;
+                        ctx.beginPath(); ctx.arc(pos.x, pos.y, 9, 0, Math.PI*2); ctx.fill();
+                        ctx.strokeStyle = 'white'; ctx.lineWidth = 2; ctx.stroke();
+                        drawLabel(`${c.id}`, pos, c.gridOffset);
+                    } else {
+                        ctx.fillStyle = trailColor;
+                        ctx.beginPath(); ctx.arc(pos.x, pos.y, 6, 0, Math.PI*2); ctx.fill();
+                    }
+                }
+            }
+
+            for (let j = 3; j >= 0; j--) {
+                let dotTrueD = myD - j * 20;
+                if (dotTrueD < 0) continue;
+
+                let shift = 0;
+                if (dotTrueD > d_turn - 200) {
+                    let p = (dotTrueD - (d_turn - 200)) / 200;
+                    if (p > 1) p = 1;
+                    let ease = p * p * (3 - 2 * p); 
+                    shift = 50 * ease; 
+                }
+
+                let adjustedD = dotTrueD - shift;
+                let stopD = d_stop_outer - (j + 4) * 20; 
+                let activeD = Math.min(adjustedD, stopD);
+
+                let pos = getPathPosRaw(targetX, R_outer, activeD);
+
+                if (pos) {
+                    ctx.fillStyle = trailColor;
+                    ctx.beginPath(); ctx.arc(pos.x, pos.y, 6, 0, Math.PI*2); ctx.fill();
+                }
+            }
+        }
+
+        function drawFrame() {
+            ctx.clearRect(0, 0, INTERNAL_W, INTERNAL_H);
+            
+            drawFacilities();
+            drawTrack();
+            
+            // 擴大總運算距離，確保 6 個年級 46 班皆能完整走完
+            const maxD = 12000; 
+            const globalD = (progress / 100) * maxD;
+
+            // 1. 繪製六年級 (跑白線)
+            for(let i = 1; i <= 7; i++) {
+                const gridOffset = i - 3; 
+                const targetX = cx + gridOffset * classSpacing;
+                const R_i = Rc_base - (3 * laneW) + (i - 1) * laneW;
+                
+                const hue = 220 + i * 15; 
+                const leadColor = `hsl(${hue}, 70%, 50%)`;
+                const trailColor = `hsla(${hue}, 60%, 40%, 0.6)`;
+                
+                drawFormationLine(`60${i}`, targetX, R_i, globalD, leadColor, trailColor, gridOffset);
+            }
+
+            // 2. 繪製五年級 (跑中央)
+            for(let c of grade5Config) {
+                const myD = globalD - grade5StartDelay - c.delay;
+                if (myD > 0) {
+                    const targetX = cx + c.gridOffset * classSpacing;
+                    const R_i = Rc_base - (3 * laneW) + (c.lane - 0.5) * laneW;
+                    
+                    const hue = 140 + (c.id % 10) * 10; 
+                    const leadColor = `hsl(${hue}, 80%, 40%)`;
+                    const trailColor = `hsla(${hue}, 70%, 35%, 0.7)`;
+
+                    drawFormationLine(`${c.id}`, targetX, R_i, myD, leadColor, trailColor, c.gridOffset);
+                }
+            }
+
+            // 3. 繪製三年級 (拉鍊式)
+            for(let c of grade3Config) {
+                drawZipperClass(c, globalD, grade3StartDelay, 30);
+            }
+
+            // 4. 繪製四年級 (拉鍊式)
+            for(let c of grade4Config) {
+                drawZipperClass(c, globalD, grade4StartDelay, 310);
+            }
+
+            // 5. 繪製二年級 (跑白線)
+            for(let c of grade2Config) {
+                const myD = globalD - grade2StartDelay;
+                if (myD > 0) {
+                    const targetX = cx + c.gridOffset * classSpacing;
+                    const R_i = Rc_base - (3 * laneW) + (c.lane - 1) * laneW;
+                    
+                    const hue = 190 + (c.id % 10) * 10; // 天藍色系
+                    const leadColor = `hsl(${hue}, 80%, 45%)`;
+                    const trailColor = `hsla(${hue}, 70%, 40%, 0.6)`;
+
+                    drawFormationLine(`${c.id}`, targetX, R_i, myD, leadColor, trailColor, c.gridOffset);
+                }
+            }
+
+            // 6. 繪製一年級 (跑中央)
+            for(let c of grade1Config) {
+                const myD = globalD - grade1StartDelay - c.delay;
+                if (myD > 0) {
+                    const targetX = cx + c.gridOffset * classSpacing;
+                    const R_i = Rc_base - (3 * laneW) + (c.lane - 0.5) * laneW;
+                    
+                    const hue = 330 + (c.id % 10) * 10; // 玫瑰紅/粉色系
+                    const leadColor = `hsl(${hue}, 80%, 50%)`;
+                    const trailColor = `hsla(${hue}, 70%, 45%, 0.7)`;
+
+                    drawFormationLine(`${c.id}`, targetX, R_i, myD, leadColor, trailColor, c.gridOffset);
+                }
+            }
+
+            updateUI();
+        }
+
+        function updateUI() {
+            progressSlider.value = progress;
+            progressText.innerText = progress.toFixed(1) + '%';
+            
+            for(let i=1; i<=4; i++) {
+                document.getElementById('step'+i).className = 'step-inactive p-3 rounded-r-lg transition-all duration-300';
+            }
+            
+            let activeStep = 1;
+            if (progress >= 15 && progress < 40) activeStep = 2;
+            else if (progress >= 40 && progress < 70) activeStep = 3;
+            else if (progress >= 70) activeStep = 4;
+            
+            document.getElementById('step'+activeStep).className = 'step-active p-3 rounded-r-lg transition-all duration-300 shadow-sm border border-rose-200';
+
+            if (progress >= 100) {
+                ctx.fillStyle = 'rgba(0,0,0,0.7)';
+                ctx.fillRect(cx - 550, cy - 20, 1100, 70);
+                ctx.fillStyle = '#FECDD3';
+                ctx.font = 'bold 32px Arial';
+                ctx.fillText('全校 46 班史詩級大連線 完美降落定位！', cx, cy + 25);
+            }
+        }
+
+        function gameLoop() {
+            if (isPlaying) {
+                progress += (SPEED / 12000) * 100; 
+                
+                if (progress >= 100) {
+                    progress = 100;
+                    isPlaying = false;
+                    updatePlayBtnUI();
+                }
+            }
+            drawFrame();
+            animationFrameId = requestAnimationFrame(gameLoop);
+        }
+
+        function updatePlayBtnUI() {
+            if (isPlaying) {
+                iconPlay.classList.add('hidden');
+                iconPause.classList.remove('hidden');
+                textPlayPause.innerText = '暫停';
+                btnPlayPause.classList.replace('bg-rose-600', 'bg-red-500');
+                btnPlayPause.classList.replace('hover:bg-rose-700', 'hover:bg-red-600');
+            } else {
+                iconPause.classList.add('hidden');
+                iconPlay.classList.remove('hidden');
+                textPlayPause.innerText = progress >= 100 ? '重新開始' : '開始總演練';
+                btnPlayPause.classList.replace('bg-red-500', 'bg-rose-600');
+                btnPlayPause.classList.replace('hover:bg-red-600', 'hover:bg-rose-700');
+            }
+        }
+
+        btnPlayPause.addEventListener('click', () => {
+            if (progress >= 100) progress = 0;
+            isPlaying = !isPlaying;
+            updatePlayBtnUI();
+        });
+
+        btnReset.addEventListener('click', () => {
+            isPlaying = false;
+            progress = 0;
+            updatePlayBtnUI();
+            drawFrame();
+        });
+
+        progressSlider.addEventListener('input', (e) => {
+            progress = parseFloat(e.target.value);
+            drawFrame();
+        });
+
+        // Initialize
+        resizeCanvas();
+        gameLoop();
+
+    </script>
+</body>
+</html>
